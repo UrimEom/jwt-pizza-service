@@ -147,3 +147,13 @@ jobs:
       - name: Deploy new container
         run: |
           aws ecs update-service --cluster jwt-pizza-service --service jwt-pizza-service --force-new-deployment
+
+      - name: Annotate deployment in Grafana
+        env:
+          GRAFANA_ACCESS_TOKEN: ${{ secrets.GRAFANA_ACCESS_TOKEN }}
+        run: |
+          curl --fail-with-body -sS -X POST \
+            "https://largecosmos1578.grafana.net/api/annotations" \
+            -H "Authorization: Bearer $GRAFANA_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d '{"dashboardUID":"vmvflw2","panelId":10,"tags":["backend","deployment"],"text":"Version '"$version"' deployment started"}'
