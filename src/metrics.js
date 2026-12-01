@@ -11,6 +11,7 @@ let endpointLatency = 0;
 let endpointCount = 0;
 let pizzasSold = 0;
 let pizzaFailures = 0;
+let orderHttpFailures = 0;
 let revenue = 0;
 let creationLatency = 0;
 let creationCount = 0;
@@ -48,7 +49,9 @@ function requestTracker(req, res, next) {
 
   res.once('finish', () => {
     requests[req.method] = (requests[req.method] || 0) + 1;
-
+    if (req.method === 'POST' && path === '/api/order' && res.statusCode >= 500) {
+      orderHttpFailures += 1;
+    }
     endpointLatency +=
       Number(process.hrtime.bigint() - start) / 1e9;
     endpointCount += 1;
@@ -140,6 +143,7 @@ async function sendMetrics() {
 
     counter('pizzas_sold', pizzasSold);
     counter('pizza_creation_failures', pizzaFailures);
+    counter('order_http_failures', orderHttpFailures);
     counter('pizza_revenue', revenue);
 
     counter('service_latency', endpointLatency, 's');

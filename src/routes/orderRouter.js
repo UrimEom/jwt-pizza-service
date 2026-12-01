@@ -5,6 +5,24 @@ const { authRouter } = require('./authRouter.js');
 const { asyncHandler, StatusCodeError } = require('../endpointHelper.js');
 const metrics = require('../metrics.js');
 const orderRouter = express.Router();
+let enableChaos = false;
+
+orderRouter.put(
+   '/chaos/:state',
+   authRouter.authenticateToken,
+   asyncHandler(async (req, res) => {
+      if (!req.user.isRole(Role.Admin)) {
+         throw new StatusCodeError('Admin role required', 403);
+      }
+
+      if (!['true', 'false'].includes(req.params.state)) {
+         throw new StatusCodeError('State must be true or false', 400);
+      }
+
+      enableChaos = req.params.state === 'true';
+      res.json({ chaos: enableChaos });
+   })
+);
 const logger = require('../logger.js');
 
 orderRouter.docs = [
@@ -72,6 +90,14 @@ orderRouter.get(
     res.json(await DB.getOrders(req.user, req.query.page));
   })
 );
+
+orderRouter.post('/', (req, res, next) => {
+   if (enableChaos && Math.random() < 0.5) {
+     throw new StatusCodeError('Chaos monkey', 500);
+   }
+ 
+   next();
+});
 
 // createOrder
 orderRouter.post(

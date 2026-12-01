@@ -605,6 +605,43 @@ test('an authenticated diner can get their orders', async () => {
   expect(Array.isArray(response.body.orders)).toBe(true);
 });
 
+test('chaos endpoint requires authentication', async () => {
+  const response = await request(app).put('/api/order/chaos/true');
+
+  expect(response.status).toBe(401);
+});
+
+test('a diner cannot enable chaos', async () => {
+  const response = await request(app)
+    .put('/api/order/chaos/true')
+    .set('Authorization', `Bearer ${testUserAuthToken}`);
+
+  expect(response.status).toBe(403);
+});
+
+test('an admin can enable and disable chaos', async () => {
+  const enableResponse = await request(app)
+    .put('/api/order/chaos/true')
+    .set('Authorization', `Bearer ${adminAuthToken}`);
+
+  expect(enableResponse.status).toBe(200);
+  expect(enableResponse.body.chaos).toBe(true);
+
+  const disableResponse = await request(app)
+    .put('/api/order/chaos/false')
+    .set('Authorization', `Bearer ${adminAuthToken}`);
+
+  expect(disableResponse.status).toBe(200);
+  expect(disableResponse.body.chaos).toBe(false);
+});
+
+test('chaos endpoint rejects an invalid state', async () => {
+  const response = await request(app)
+    .put('/api/order/chaos/invalid')
+    .set('Authorization', `Bearer ${adminAuthToken}`);
+
+  expect(response.status).toBe(400);
+});
 //franchiseRouter.js
 
 test('GET /api/franchise returns the public franchise list', async () => {
