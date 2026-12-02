@@ -107,35 +107,37 @@ pids+=("$!")
 ) &
 pids+=("$!")
 
-# Attempt to order 22 pizzas.
-(
-  while true; do
-    token=$(login "d@jwt.com" "diner")
-    if [ -n "$token" ]; then
-      echo "Login hungry diner... true"
+# Temporarily disable the 22-pizza order loop.
+if false; then
+  (
+    while true; do
+      token=$(login "d@jwt.com" "diner")
+      if [ -n "$token" ]; then
+        echo "Login hungry diner... true"
 
-      items='{"menuId":1,"description":"Veggie","price":0.05}'
-      for ((i=0; i<21; i++)); do
-        items+=',{"menuId":1,"description":"Veggie","price":0.05}'
-      done
+        items='{"menuId":1,"description":"Veggie","price":0.05}'
+        for ((i=0; i<21; i++)); do
+          items+=',{"menuId":1,"description":"Veggie","price":0.05}'
+        done
 
-      status=$(curl -sS -o /dev/null -w '%{http_code}' \
-        -X POST "$host/api/order" \
-        -H 'Content-Type: application/json' \
-        -H "Authorization: Bearer $token" \
-        -d "{\"franchiseId\":1,\"storeId\":1,\"items\":[$items]}")
-      echo "Bought too many pizzas... $status"
+        status=$(curl -sS -o /dev/null -w '%{http_code}' \
+          -X POST "$host/api/order" \
+          -H 'Content-Type: application/json' \
+          -H "Authorization: Bearer $token" \
+          -d "{\"franchiseId\":1,\"storeId\":1,\"items\":[$items]}")
+        echo "Bought too many pizzas... $status"
 
-      sleep 5
-      logout "$token"
-      echo "Logging out hungry diner..."
-      sleep 295
-    else
-      echo "Login hungry diner... false"
-      sleep 300
-    fi
-  done
-) &
-pids+=("$!")
+        sleep 5
+        logout "$token"
+        echo "Logging out hungry diner..."
+        sleep 295
+      else
+        echo "Login hungry diner... false"
+        sleep 300
+      fi
+    done
+  ) &
+  pids+=("$!")
+fi
 
 wait
