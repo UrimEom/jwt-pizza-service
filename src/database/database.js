@@ -212,31 +212,70 @@ class DB {
 
    async updateUser(userId, name, email, password) {
       const connection = await this.getConnection();
-
+    
       try {
-         const params = [];
-
-         if (password) {
-         const hashedPassword = await bcrypt.hash(password, 10);
-         params.push(`password='${hashedPassword}'`);
-         }
-
-         if (email) {
-         params.push(`email='${email}'`);
-         }
-
-         if (name) {
-         params.push(`name='${name}'`);
-         }
-
-         if (params.length > 0) {
-         const query = `UPDATE user SET ${params.join(', ')} WHERE id=${userId}`;
-         await this.query(connection, query);
-         }
-
-         return this.getUser(email, password);
+        const fields = [];
+        const values = [];
+    
+        if (name !== undefined) {
+          fields.push('name=?');
+          values.push(name);
+        }
+    
+        if (email !== undefined) {
+          fields.push('email=?');
+          values.push(email);
+        }
+    
+        if (password !== undefined) {
+          const hashedPassword = await bcrypt.hash(password, 10);
+          fields.push('password=?');
+          values.push(hashedPassword);
+        }
+    
+        if (fields.length === 0) {
+          throw new StatusCodeError('no fields provided', 400);
+        }
+    
+        // Verify that the target account exists.
+        const existingUsers = await this.query(
+          connection,
+          'SELECT id FROM user WHERE id=?',
+          [userId]
+        );
+    
+        if (existingUsers.length === 0) {
+          throw new StatusCodeError('user not found', 404);
+        }
+    
+        values.push(userId);
+    
+        await this.query(
+          connection,
+          `UPDATE user SET ${fields.join(', ')} WHERE id=?`,
+          values
+        );
+    
+        const users = await this.query(
+          connection,
+          'SELECT id, name, email FROM user WHERE id=?',
+          [userId]
+        );
+    
+        const roleRows = await this.query(
+          connection,
+          'SELECT role, objectId FROM userRole WHERE userId=?',
+          [userId]
+        );
+    
+        const roles = roleRows.map((role) => ({
+          role: role.role,
+          objectId: role.objectId || undefined,
+        }));
+    
+        return { ...users[0], roles };
       } finally {
-         connection.end();
+        connection.end();
       }
    }
 

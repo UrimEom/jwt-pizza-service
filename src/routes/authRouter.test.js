@@ -105,15 +105,54 @@ test('login returns the expected user and JWT', async () => {
 });
 
 test('login rejects an incorrect password', async () => {
-  const response = await request(app)
-    .put('/api/auth')
-    .send({
-      email: testUser.email,
-      password: 'incorrect-password',
-    });
+   const response = await request(app)
+     .put('/api/auth')
+     .send({
+       email: testUser.email,
+       password: 'incorrect-password',
+     });
+ 
+   expect(response.status).toBe(401);
+   expect(response.body.message).toBe('invalid credentials');
+});
 
-  expect(response.status).toBe(404);
-  expect(response.body.message).toBe('unknown user');
+test('login rejects a missing password', async () => {
+   const response = await request(app)
+     .put('/api/auth')
+     .send({
+       email: testUser.email,
+     });
+ 
+   expect(response.status).toBe(400);
+   expect(response.body.message).toBe(
+     'email and password are required'
+   );
+ });
+ 
+ test('login rejects an empty password', async () => {
+   const response = await request(app)
+     .put('/api/auth')
+     .send({
+       email: testUser.email,
+       password: '',
+     });
+ 
+   expect(response.status).toBe(400);
+   expect(response.body.message).toBe(
+     'email and password are required'
+   );
+ });
+ 
+ test('login returns the same error for an unknown account', async () => {
+   const response = await request(app)
+     .put('/api/auth')
+     .send({
+       email: `${randomName()}@missing.test`,
+       password: 'incorrect-password',
+     });
+ 
+   expect(response.status).toBe(401);
+   expect(response.body.message).toBe('invalid credentials');
 });
 
 test('a protected endpoint rejects an invalid token', async () => {
@@ -184,6 +223,82 @@ test('a diner can update their own account', async () => {
   testUser = updatedUser;
   testUserAuthToken = response.body.token;
 });
+
+test('a user can update only their name', async () => {
+   const newName = `Name Only ${randomName()}`;
+ 
+   const response = await request(app)
+     .put(`/api/user/${testUserId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`)
+     .send({ name: newName });
+ 
+   expect(response.status).toBe(200);
+   expect(response.body.user.id).toBe(testUserId);
+   expect(response.body.user.name).toBe(newName);
+   expect(response.body.user.email).toBe(testUser.email);
+   expect(response.body.user).not.toHaveProperty('password');
+   expectValidJwt(response.body.token);
+ 
+   // Later tests use this account and token.
+   testUser.name = newName;
+   testUserAuthToken = response.body.token;
+ });
+ 
+ test('a user cannot update their name to an empty string', async () => {
+   const response = await request(app)
+     .put(`/api/user/${testUserId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`)
+     .send({ name: '' });
+ 
+   expect(response.status).toBe(400);
+   expect(response.body.message).toBe(
+     'name must be a non-empty string'
+   );
+ 
+   // Confirm the rejected request did not change the saved name.
+   const profile = await request(app)
+     .get('/api/user/me')
+     .set('Authorization', `Bearer ${testUserAuthToken}`);
+ 
+   expect(profile.status).toBe(200);
+   expect(profile.body.name).toBe(testUser.name);
+ });
+ 
+ test('a user can save a name containing an apostrophe', async () => {
+   const response = await request(app)
+     .put(`/api/user/${testUserId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`)
+     .send({ name: "O'Brien" });
+ 
+   expect(response.status).toBe(200);
+   expect(response.body.user.name).toBe("O'Brien");
+   expectValidJwt(response.body.token);
+ 
+   testUser.name = "O'Brien";
+   testUserAuthToken = response.body.token;
+ });
+ 
+ test('a user cannot update their email to an invalid format', async () => {
+   const response = await request(app)
+     .put(`/api/user/${testUserId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`)
+     .send({ email: 'not-an-email' });
+ 
+   expect(response.status).toBe(400);
+   expect(response.body.message).toBe('invalid email format');
+ });
+ 
+ test('a user cannot submit an empty update', async () => {
+   const response = await request(app)
+     .put(`/api/user/${testUserId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`)
+     .send({});
+ 
+   expect(response.status).toBe(400);
+   expect(response.body.message).toBe(
+     'at least one field is required'
+   );
+ });
 
 test('list users unauthorized', async () => {
   const response = await request(app).get('/api/user');
@@ -399,7 +514,7 @@ test('a diner cannot list users', async () => {
        password: disposableUser.password,
      });
  
-   expect(login.status).toBe(404);
+   expect(login.status).toBe(401);
  
    // Deleting the same account again should report that it is missing.
    const secondDeletion = await request(app)
@@ -478,7 +593,7 @@ test('updated credentials persist and allow login', async () => {
       password: originalUser.password,
     });
 
-  expect(oldPasswordLogin.status).toBe(404);
+  expect(oldPasswordLogin.status).toBe(401);
 
   // The old email should no longer work.
   const oldEmailLogin = await request(app)
@@ -488,8 +603,8 @@ test('updated credentials persist and allow login', async () => {
       password: originalUser.password,
     });
 
-  expect(oldEmailLogin.status).toBe(404);
-});
+    expect(oldEmailLogin.status).toBe(401);
+  });
 
 test('updating a profile without a password keeps the existing password', async () => {
   const originalUser = {
@@ -866,6 +981,24 @@ test('an admin can delete a store', async () => {
 
   expect(response.status).toBe(200);
   expect(response.body.message).toBe('store deleted');
+});
+
+test('deleting a franchise requires authentication', async () => {
+   const response = await request(app)
+     .delete(`/api/franchise/${franchiseId}`);
+ 
+   expect(response.status).toBe(401);
+ });
+ 
+ test('a diner cannot delete a franchise', async () => {
+   const response = await request(app)
+     .delete(`/api/franchise/${franchiseId}`)
+     .set('Authorization', `Bearer ${testUserAuthToken}`);
+ 
+   expect(response.status).toBe(403);
+   expect(response.body.message).toBe(
+     'unable to delete a franchise'
+   );
 });
 
 test('a franchise can be deleted', async () => {

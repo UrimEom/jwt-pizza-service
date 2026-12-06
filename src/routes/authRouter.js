@@ -1,7 +1,7 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const config = require('../config.js');
-const { asyncHandler } = require('../endpointHelper.js');
+const { asyncHandler, StatusCodeError } = require('../endpointHelper.js');
 const { DB, Role } = require('../database/database.js');
 const authRouter = express.Router();
 const metrics = require('../metrics.js');
@@ -74,9 +74,35 @@ authRouter.put(
   '/',
   asyncHandler(async (req, res) => {
     const { email, password } = req.body;
-    const user = await DB.getUser(email, password);
+
+    if (
+      typeof email !== 'string' ||
+      email.trim().length === 0 ||
+      typeof password !== 'string' ||
+      password.length === 0
+    ) {
+      return res.status(400).json({
+        message: 'email and password are required',
+      });
+    }
+
+    let user;
+
+    try {
+      user = await DB.getUser(email.trim(), password);
+    } catch (err) {
+      if (err instanceof StatusCodeError && err.statusCode === 404) {
+        return res.status(401).json({
+          message: 'invalid credentials',
+        });
+      }
+
+      // Let the existing error handler deal with unexpected failures.
+      throw err;
+    }
+
     const auth = await setAuth(user);
-    res.json({ user: user, token: auth });
+    res.json({ user, token: auth });
   })
 );
 

@@ -49,13 +49,69 @@ userRouter.put(
     const { name, email, password } = req.body;
     const userId = Number(req.params.userId);
     const user = req.user;
+
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ message: 'invalid user ID' });
+    }
+
     if (user.id !== userId && !user.isRole(Role.Admin)) {
       return res.status(403).json({ message: 'unauthorized' });
     }
 
-    const updatedUser = await DB.updateUser(userId, name, email, password);
-    const auth = await setAuth(updatedUser);
-    res.json({ user: updatedUser, token: auth });
+    if (
+      name !== undefined &&
+      (typeof name !== 'string' || name.trim().length === 0)
+    ) {
+      return res.status(400).json({
+        message: 'name must be a non-empty string',
+      });
+    }
+
+    if (
+      email !== undefined &&
+      (typeof email !== 'string' ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+    ) {
+      return res.status(400).json({
+        message: 'invalid email format',
+      });
+    }
+
+    if (
+      password !== undefined &&
+      (typeof password !== 'string' || password.length === 0)
+    ) {
+      return res.status(400).json({
+        message: 'password must be a non-empty string',
+      });
+    }
+
+    if (
+      name === undefined &&
+      email === undefined &&
+      password === undefined
+    ) {
+      return res.status(400).json({
+        message: 'at least one field is required',
+      });
+    }
+
+    const updatedUser = await DB.updateUser(
+      userId,
+      name === undefined ? undefined : name.trim(),
+      email === undefined ? undefined : email.trim(),
+      password
+    );
+
+    // A token for the updated account is only returned when
+    // the requester is updating their own account.
+    if (user.id === userId) {
+      const token = await setAuth(updatedUser);
+      return res.json({ user: updatedUser, token });
+    }
+
+    // An admin updating another account keeps their own identity.
+    return res.json({ user: updatedUser });
   })
 );
 
