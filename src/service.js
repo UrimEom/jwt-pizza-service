@@ -32,11 +32,15 @@ apiRouter.use('/order', orderRouter);
 apiRouter.use('/franchise', franchiseRouter);
 
 apiRouter.use('/docs', (req, res) => {
-  res.json({
-    version: version.version,
-    endpoints: [...authRouter.docs, ...userRouter.docs, ...orderRouter.docs, ...franchiseRouter.docs],
-    config: { factory: config.factory.url, db: config.db.connection.host },
-  });
+   res.json({
+     version: version.version,
+     endpoints: [
+       ...authRouter.docs,
+       ...userRouter.docs,
+       ...orderRouter.docs,
+       ...franchiseRouter.docs,
+     ],
+   });
 });
 
 app.get('/', (req, res) => {

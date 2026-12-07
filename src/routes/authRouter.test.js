@@ -57,12 +57,13 @@ test('GET / returns the welcome message', async () => {
   expect(response.body.version).toBeDefined();
 });
 
-test('GET /api/docs returns the API documentation', async () => {
-  const response = await request(app).get('/api/docs');
-
-  expect(response.status).toBe(200);
-  expect(Array.isArray(response.body.endpoints)).toBe(true);
-  expect(response.body.config).toBeDefined();
+test('GET /api/docs returns documentation without infrastructure details', async () => {
+   const response = await request(app).get('/api/docs');
+ 
+   expect(response.status).toBe(200);
+   expect(Array.isArray(response.body.endpoints)).toBe(true);
+   expect(response.body.version).toBeDefined();
+   expect(response.body).not.toHaveProperty('config');
 });
 
 test('an unknown endpoint returns 404', async () => {
